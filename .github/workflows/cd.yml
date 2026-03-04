@@ -61,6 +61,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # ✅ GHCR는 repository 경로에 대문자 불가 → owner를 소문자로 강제
+      - name: GHCR owner 소문자 변환
+        run: echo "OWNER_LC=${GITHUB_REPOSITORY_OWNER,,}" >> $GITHUB_ENV
+
       # Frontend 이미지 빌드 및 푸시
       # context: 루트(.) — nginx.conf 가 저장소 루트에 위치하므로 필수
       # cache scope=frontend: 백엔드와 독립적으로 레이어 캐시를 관리한다
@@ -71,8 +75,8 @@ jobs:
           file: frontend/Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/card-match-game/frontend:sha-${{ github.sha }}
-            ghcr.io/${{ github.repository_owner }}/card-match-game/frontend:latest
+            ghcr.io/${{ env.OWNER_LC }}/card-match-game/frontend:sha-${{ github.sha }}
+            ghcr.io/${{ env.OWNER_LC }}/card-match-game/frontend:latest
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
 
@@ -85,8 +89,8 @@ jobs:
           file: backend/Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/card-match-game/backend:sha-${{ github.sha }}
-            ghcr.io/${{ github.repository_owner }}/card-match-game/backend:latest
+            ghcr.io/${{ env.OWNER_LC }}/card-match-game/backend:sha-${{ github.sha }}
+            ghcr.io/${{ env.OWNER_LC }}/card-match-game/backend:latest
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
 
@@ -100,7 +104,7 @@ jobs:
           echo "| Frontend | sha-${{ github.sha }}, latest | ${{ job.status }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Backend | sha-${{ github.sha }}, latest | ${{ job.status }} |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Registry: ghcr.io/${{ github.repository_owner }}/card-match-game" >> $GITHUB_STEP_SUMMARY
+          echo "Registry: ghcr.io/${{ env.OWNER_LC }}/card-match-game" >> $GITHUB_STEP_SUMMARY
 
   # ═══════════════════════════════════════════════════════
   # Job 2: 컨테이너 이미지 보안 스캔 (Trivy)
@@ -129,13 +133,17 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # ✅ 이 job에서도 OWNER_LC 필요 (job 간 환경변수는 공유되지 않음)
+      - name: GHCR owner 소문자 변환
+        run: echo "OWNER_LC=${GITHUB_REPOSITORY_OWNER,,}" >> $GITHUB_ENV
+
       # Frontend 이미지 스캔
       # exit-code: 1 — CRITICAL 취약점 발견 시 파이프라인 즉시 중단
       # ignore-unfixed: true — 패치 없는 취약점 제외 (false positive 감소)
       - name: Frontend 컨테이너 이미지 보안 스캔
         uses: aquasecurity/trivy-action@master
         with:
-          image-ref: 'ghcr.io/${{ github.repository_owner }}/card-match-game/frontend:sha-${{ github.sha }}'
+          image-ref: 'ghcr.io/${{ env.OWNER_LC }}/card-match-game/frontend:sha-${{ github.sha }}'
           format: 'table'
           severity: 'CRITICAL'
           exit-code: '1'
@@ -145,7 +153,7 @@ jobs:
       - name: Backend 컨테이너 이미지 보안 스캔
         uses: aquasecurity/trivy-action@master
         with:
-          image-ref: 'ghcr.io/${{ github.repository_owner }}/card-match-game/backend:sha-${{ github.sha }}'
+          image-ref: 'ghcr.io/${{ env.OWNER_LC }}/card-match-game/backend:sha-${{ github.sha }}'
           format: 'table'
           severity: 'CRITICAL'
           exit-code: '1'
